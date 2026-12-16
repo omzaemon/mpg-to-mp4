@@ -272,7 +272,7 @@
   <div class="container">
     <header>
       <h1>🎬 MPG / MPEG → MP4 変換ツール</h1>
-      <p class="subtitle">ブラウザ内だけでMP4へ変換します（タイムアウト・CDN切替・ステップログ対応）。</p>
+      <p class="subtitle">ブラウザ内だけでMP4へ変換します。</p>
     </header>
 
     <div class="card">
@@ -360,39 +360,15 @@
       return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + " " + sizes[i];
     }
 
-    async function fetchWithTimeout(url, timeoutMs = 20000) {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), timeoutMs);
-      try {
-        const res = await fetch(url, { signal: controller.signal });
-        if (!res.ok) {
-          throw new Error(`HTTP ${res.status} (${url})`);
-        }
-        return res;
-      } catch (err) {
-        if (err && err.name === "AbortError") {
-          throw new Error(`タイムアウト (${timeoutMs / 1000}秒): ${url}`);
-        }
-        throw err;
-      } finally {
-        clearTimeout(timer);
-      }
-    }
-
-    async function fetchAsBlobURL(url, mimeType, label, timeoutMs = 25000) {
+    async function fetchAsBlobURL(url, mimeType, label) {
       appendLog(`${label} を取得中...`);
-      const res = await fetchWithTimeout(url, timeoutMs);
+      const res = await fetch(url);
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status} (${url})`);
+      }
       const buf = await res.arrayBuffer();
       appendLog(`${label} 取得完了 (${formatBytes(buf.byteLength)})`);
       const blob = new Blob([buf], { type: mimeType });
-      return URL.createObjectURL(blob);
-    }
-
-    async function createSafeWorkerURL(workerScriptUrl) {
-      appendLog(`Workerスクリプトを確認中: ${workerScriptUrl}`);
-      await fetchWithTimeout(workerScriptUrl, 15000);
-      const wrapperCode = `importScripts(${JSON.stringify(workerScriptUrl)});`;
-      const blob = new Blob([wrapperCode], { type: "application/javascript" });
       return URL.createObjectURL(blob);
     }
 
@@ -407,12 +383,10 @@
         {
           name: "unpkg",
           coreBase: "https://unpkg.com/@ffmpeg/core@0.12.6/dist/umd",
-          workerUrl: "https://unpkg.com/@ffmpeg/ffmpeg@0.12.10/dist/umd/814.ffmpeg.js",
         },
         {
           name: "jsdelivr",
           coreBase: "https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/umd",
-          workerUrl: "https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/umd/814.ffmpeg.js",
         },
       ];
 
@@ -432,27 +406,19 @@
             updateItem(activeItemId, { progress: pct });
           });
 
-          const classWorkerURL = await createSafeWorkerURL(cfg.workerUrl);
           const coreURL = await fetchAsBlobURL(
             `${cfg.coreBase}/ffmpeg-core.js`,
             "text/javascript",
-            "ffmpeg-core.js",
-            20000
+            "ffmpeg-core.js"
           );
           const wasmURL = await fetchAsBlobURL(
             `${cfg.coreBase}/ffmpeg-core.wasm`,
             "application/wasm",
-            "ffmpeg-core.wasm",
-            45000
+            "ffmpeg-core.wasm"
           );
 
-          appendLog("ffmpeg.load() を初期化中...");
-          await Promise.race([
-            instance.load({ classWorkerURL, coreURL, wasmURL }),
-            new Promise((_, reject) =>
-              setTimeout(() => reject(new Error("ffmpeg.load() タイムアウト (20秒)")), 20000)
-            ),
-          ]);
+          appendLog("ffmpeg.load() を初期化中（完了までしばらくお待ちください）...");
+          await instance.load({ coreURL, wasmURL });
 
           ffmpeg = instance;
           isEngineLoaded = true;
