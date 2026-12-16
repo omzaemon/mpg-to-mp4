@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MPG / MPEG → MP4 変換ツール</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-hover: #0ea5e9;
+      --success: #22c55e;
+      --error: #ef4444;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px 16px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 760px;
+      margin: 0 auto;
+    }
+
+    header {
+      margin-bottom: 20px;
+    }
+
+    h1 {
+      font-size: 1.45rem;
+      margin: 0 0 6px;
+    }
+
+    .subtitle {
+      color: var(--muted);
+      font-size: 0.9rem;
+      margin: 0;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      margin-bottom: 18px;
+    }
+
+    .dropzone {
+      border: 2px dashed var(--border);
+      border-radius: 12px;
+      padding: 32px 20px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s, background-color 0.2s;
+    }
+
+    .dropzone:hover, .dropzone.dragover {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.08);
+    }
+
+    .dropzone-title {
+      font-weight: 600;
+      font-size: 1.05rem;
+      margin-bottom: 6px;
+    }
+
+    .dropzone-hint {
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 16px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+    }
+
+    .options {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+    }
+
+    .setting-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.88rem;
+    }
+
+    select {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 0.88rem;
+    }
+
+    .btn-group {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      border: none;
+      border-radius: 8px;
+      padding: 10px 16px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #082f49;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+    }
+
+    .btn-secondary {
+      background: var(--border);
+      color: var(--text);
+    }
+
+    .btn-success {
+      background: var(--success);
+      color: #052e16;
+    }
+
+    .engine-status {
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--muted);
+      flex-shrink: 0;
+    }
+    .dot.ready { background: var(--success); }
+    .dot.loading { background: var(--accent); }
+    .dot.error { background: var(--error); }
+
+    .file-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .file-item {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+    }
+
+    .file-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+    }
+
+    .file-name {
+      font-weight: 600;
+      font-size: 0.95rem;
+      word-break: break-all;
+    }
+
+    .file-meta {
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .badge {
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .badge-wait { background: #334155; color: #e2e8f0; }
+    .badge-run  { background: rgba(56, 189, 248, 0.2); color: var(--accent); }
+    .badge-done { background: rgba(34, 197, 94, 0.2); color: var(--success); }
+    .badge-err  { background: rgba(239, 68, 68, 0.2); color: var(--error); }
+
+    .progress-bar {
+      width: 100%;
+      height: 6px;
+      background: var(--bg);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 10px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      transition: width 0.15s linear;
+    }
+
+    .file-actions {
+      margin-top: 10px;
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .btn-sm {
+      padding: 6px 12px;
+      font-size: 0.82rem;
+    }
+
+    .log-title {
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--muted);
+      margin: 0 0 8px;
+    }
+
+    pre.log-box {
+      margin: 0;
+      background: #020617;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      font-size: 0.76rem;
+      color: #cbd5e1;
+      max-height: 200px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>🎬 MPG / MPEG → MP4 変換ツール</h1>
+      <p class="subtitle">ブラウザ内だけでMP4へ変換します（file:// 直開きでも動くようBlob Worker対応済み）。</p>
+    </header>
+
+    <div class="card">
+      <div class="engine-status">
+        <span id="engineDot" class="dot"></span>
+        <span id="engineText">変換エンジン待機中</span>
+      </div>
+
+      <div id="dropzone" class="dropzone">
+        <div class="dropzone-title">ここに .mpg / .mpeg ファイルをドロップ</div>
+        <div class="dropzone-hint">またはクリックしてファイルを選択</div>
+        <input type="file" id="fileInput" accept=".mpg,.mpeg,video/mpeg,video/*" multiple hidden />
+      </div>
+
+      <div class="controls">
+        <div class="options">
+          <div class="setting-group">
+            <label for="rotateSelect">回転：</label>
+            <select id="rotateSelect">
+              <option value="none" selected>回転なし</option>
+              <option value="cw90">時計回り 90°</option>
+              <option value="ccw90">反時計回り 90°</option>
+            </select>
+          </div>
+
+          <div class="setting-group">
+            <label for="presetSelect">速度：</label>
+            <select id="presetSelect">
+              <option value="ultrafast" selected>高速（ultrafast）</option>
+              <option value="veryfast">標準（veryfast）</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="btn-group">
+          <button id="clearBtn" class="btn-secondary" disabled>クリア</button>
+          <button id="convertAllBtn" class="btn-primary" disabled>MP4に変換</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="fileList" class="file-list"></div>
+
+    <div class="card">
+      <p class="log-title">実行ログ</p>
+      <pre id="logBox" class="log-box">準備完了。MOV00042.MPG を選択して「MP4に変換」を押してください。</pre>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/@ffmpeg/ffmpeg@0.12.10/dist/umd/ffmpeg.js"></script>
+  <script src="https://unpkg.com/@ffmpeg/util@0.12.1/dist/umd/index.js"></script>
+
+  <script>
+    const { FFmpeg } = FFmpegWASM;
+    const { fetchFile, toBlobURL } = FFmpegUtil;
+
+    const dropzone = document.getElementById("dropzone");
+    const fileInput = document.getElementById("fileInput");
+    const fileListEl = document.getElementById("fileList");
+    const convertAllBtn = document.getElementById("convertAllBtn");
+    const clearBtn = document.getElementById("clearBtn");
+    const rotateSelect = document.getElementById("rotateSelect");
+    const presetSelect = document.getElementById("presetSelect");
+    const engineDot = document.getElementById("engineDot");
+    const engineText = document.getElementById("engineText");
+    const logBox = document.getElementById("logBox");
+
+    let ffmpeg = null;
+    let isEngineLoaded = false;
+    let isConverting = false;
+    let activeItemId = null;
+    let queue = [];
+
+    function appendLog(msg) {
+      const time = new Date().toLocaleTimeString("ja-JP");
+      logBox.textContent += `\n[${time}] ${msg}`;
+      logBox.scrollTop = logBox.scrollHeight;
+    }
+
+    function formatBytes(bytes) {
+      if (!bytes) return "0 B";
+      const k = 1024;
+      const sizes = ["B", "KB", "MB", "GB"];
+      const i = Math.floor(Math.log(bytes) / Math.log(k));
+      return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + " " + sizes[i];
+    }
+
+    // origin 'null' (file://) でも Worker を起動できるよう、ワーカーコードを Blob URL に包む
+    async function createSafeWorkerURL(workerScriptUrl) {
+      const res = await fetch(workerScriptUrl);
+      if (!res.ok) {
+        throw new Error(`Worker fetch failed (${res.status}): ${workerScriptUrl}`);
+      }
+      const code = await res.text();
+      // importScripts で相対パスや外部URLが解決できるよう、明示的に importScripts(url) を呼ぶワーカーを生成
+      const wrapperCode = `importScripts(${JSON.stringify(workerScriptUrl)});`;
+      const blob = new Blob([wrapperCode], { type: "application/javascript" });
+      return URL.createObjectURL(blob);
+    }
+
+    async function ensureFFmpegLoaded() {
+      if (isEngineLoaded) return;
+
+      engineDot.className = "dot loading";
+      engineText.textContent = "変換エンジンを読み込み中...";
+      appendLog("FFmpegエンジンの読み込みを開始します...");
+
+      const configs = [
+        {
+          coreBase: "https://unpkg.com/@ffmpeg/core@0.12.6/dist/umd",
+          workerUrl: "https://unpkg.com/@ffmpeg/ffmpeg@0.12.10/dist/umd/814.ffmpeg.js",
+        },
+        {
+          coreBase: "https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/umd",
+          workerUrl: "https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/umd/814.ffmpeg.js",
+        },
+      ];
+
+      ffmpeg = new FFmpeg();
+      ffmpeg.on("log", ({ message }) => {
+        if (message && !message.startsWith("frame=")) {
+          appendLog(`[ffmpeg] ${message}`);
+        }
+      });
+      ffmpeg.on("progress", ({ progress }) => {
+        if (!activeItemId) return;
+        const pct = Math.min(100, Math.max(0, Math.round(progress * 100)));
+        updateItem(activeItemId, { progress: pct });
+      });
+
+      let lastErr = null;
+      for (const cfg of configs) {
+        try {
+          appendLog(`CDNから取得試行: ${cfg.coreBase}`);
+          const classWorkerURL = await createSafeWorkerURL(cfg.workerUrl);
+          await ffmpeg.load({
+            classWorkerURL,
+            coreURL: await toBlobURL(`${cfg.coreBase}/ffmpeg-core.js`, "text/javascript"),
+            wasmURL: await toBlobURL(`${cfg.coreBase}/ffmpeg-core.wasm`, "application/wasm"),
+          });
+          isEngineLoaded = true;
+          engineDot.className = "dot ready";
+          engineText.textContent = "変換エンジン準備完了";
+          appendLog("FFmpegエンジンの読み込みに成功しました。");
+          return;
+        } catch (err) {
+          lastErr = err;
+          appendLog(`読み込み失敗 (${cfg.coreBase}): ${err.message || err}`);
+        }
+      }
+
+      engineDot.className = "dot error";
+      engineText.textContent = "変換エンジンの読み込みに失敗しました";
+      throw lastErr || new Error("Failed to load ffmpeg core");
+    }
+
+    function addFiles(files) {
+      const validFiles = Array.from(files).filter((f) =>
+        /\.(mpg|mpeg|mp4|mov|avi)$/i.test(f.name) || f.type.startsWith("video/")
+      );
+
+      if (validFiles.length === 0) {
+        appendLog("対応していないファイル形式です。");
+        alert(".mpg / .mpeg などの動画ファイルを選択してください。");
+        return;
+      }
+
+      for (const file of validFiles) {
+        const id = crypto.randomUUID();
+        const baseName = file.name.replace(/\.[^.]+$/, "");
+        queue.push({
+          id,
+          file,
+          status: "wait",
+          progress: 0,
+          outputUrl: null,
+          outputName: `${baseName}.mp4`,
+          outputSize: 0,
+          errorMsg: "",
+        });
+        appendLog(`追加: ${file.name} (${formatBytes(file.size)})`);
+      }
+
+      renderList();
+      updateButtons();
+    }
+
+    function updateItem(id, patch) {
+      const item = queue.find((x) => x.id === id);
+      if (!item) return;
+      Object.assign(item, patch);
+      renderList();
+    }
+
+    function removeItem(id) {
+      const idx = queue.findIndex((x) => x.id === id);
+      if (idx === -1) return;
+      if (queue[idx].outputUrl) URL.revokeObjectURL(queue[idx].outputUrl);
+      queue.splice(idx, 1);
+      renderList();
+      updateButtons();
+    }
+
+    function updateButtons() {
+      const hasTarget = queue.some((x) => x.status === "wait" || x.status === "err");
+      convertAllBtn.disabled = isConverting || !hasTarget;
+      clearBtn.disabled = isConverting || queue.length === 0;
+    }
+
+    function renderList() {
+      fileListEl.innerHTML = "";
+      for (const item of queue) {
+        const div = document.createElement("div");
+        div.className = "file-item";
+
+        let badgeClass = "badge-wait";
+        let badgeLabel = "待機中";
+        if (item.status === "run") {
+          badgeClass = "badge-run";
+          badgeLabel = `変換中 ${item.progress}%`;
+        } else if (item.status === "done") {
+          badgeClass = "badge-done";
+          badgeLabel = "完了";
+        } else if (item.status === "err") {
+          badgeClass = "badge-err";
+          badgeLabel = "エラー";
+        }
+
+        const sizeText =
+          item.status === "done"
+            ? `${formatBytes(item.file.size)} → ${formatBytes(item.outputSize)}`
+            : formatBytes(item.file.size);
+
+        div.innerHTML = `
+          <div class="file-top">
+            <div>
+              <div class="file-name">${item.file.name}</div>
+              <div class="file-meta">${sizeText}${item.errorMsg ? ` ／ ${item.errorMsg}` : ""}</div>
+            </div>
+            <span class="badge ${badgeClass}">${badgeLabel}</span>
+          </div>
+          ${
+            item.status === "run" || item.status === "done"
+              ? `<div class="progress-bar"><div class="progress-fill" style="width:${item.progress}%"></div></div>`
+              : ""
+          }
+          <div class="file-actions">
+            ${
+              item.status === "done"
+                ? `<a href="${item.outputUrl}" download="${item.outputName}" style="text-decoration:none;">
+                     <button class="btn-success btn-sm" type="button">MP4を保存</button>
+                   </a>`
+                : ""
+            }
+            ${
+              !isConverting
+                ? `<button class="btn-secondary btn-sm" type="button" data-remove="${item.id}">削除</button>`
+                : ""
+            }
+          </div>
+        `;
+        fileListEl.appendChild(div);
+      }
+
+      document.querySelectorAll("[data-remove]").forEach((btn) => {
+        btn.addEventListener("click", () => removeItem(btn.dataset.remove));
+      });
+    }
+
+    async function convertSingle(item) {
+      activeItemId = item.id;
+      updateItem(item.id, { status: "run", progress: 0, errorMsg: "" });
+
+      const extMatch = item.file.name.match(/\.[^.]+$/);
+      const ext = extMatch ? extMatch[0].toLowerCase() : ".mpg";
+      const inputName = `in_${item.id}${ext}`;
+      const outputName = `out_${item.id}.mp4`;
+
+      const filters = [];
+      if (rotateSelect.value === "cw90") filters.push("transpose=1");
+      if (rotateSelect.value === "ccw90") filters.push("transpose=2");
+
+      try {
+        appendLog(`ファイル読み込み中: ${item.file.name}`);
+        await ffmpeg.writeFile(inputName, await fetchFile(item.file));
+
+        const args = ["-i", inputName];
+        if (filters.length > 0) {
+          args.push("-vf", filters.join(","));
+        }
+        args.push(
+          "-c:v", "libx264",
+          "-preset", presetSelect.value,
+          "-crf", "23",
+          "-pix_fmt", "yuv420p",
+          "-c:a", "aac",
+          "-b:a", "128k",
+          "-movflags", "+faststart",
+          outputName
+        );
+
+        appendLog(`変換実行: ffmpeg ${args.join(" ")}`);
+        await ffmpeg.exec(args);
+
+        const data = await ffmpeg.readFile(outputName);
+        const blob = new Blob([data.buffer], { type: "video/mp4" });
+        const url = URL.createObjectURL(blob);
+
+        await ffmpeg.deleteFile(inputName);
+        await ffmpeg.deleteFile(outputName);
+
+        appendLog(`変換完了: ${item.outputName} (${formatBytes(blob.size)})`);
+        updateItem(item.id, {
+          status: "done",
+          progress: 100,
+          outputUrl: url,
+          outputSize: blob.size,
+        });
+      } catch (err) {
+        console.error(err);
+        const msg = err && err.message ? err.message : String(err);
+        appendLog(`変換エラー (${item.file.name}): ${msg}`);
+        updateItem(item.id, {
+          status: "err",
+          errorMsg: "変換失敗（詳細は下のログを確認）",
+        });
+      } finally {
+        activeItemId = null;
+      }
+    }
+
+    convertAllBtn.addEventListener("click", async () => {
+      if (isConverting) return;
+      isConverting = true;
+      updateButtons();
+      renderList();
+
+      try {
+        await ensureFFmpegLoaded();
+        for (const item of queue) {
+          if (item.status === "wait" || item.status === "err") {
+            await convertSingle(item);
+          }
+        }
+      } catch (err) {
+        appendLog(`処理中断: ${err.message || err}`);
+      } finally {
+        isConverting = false;
+        updateButtons();
+        renderList();
+      }
+    });
+
+    clearBtn.addEventListener("click", () => {
+      if (isConverting) return;
+      for (const item of queue) {
+        if (item.outputUrl) URL.revokeObjectURL(item.outputUrl);
+      }
+      queue = [];
+      renderList();
+      updateButtons();
+      appendLog("リストをクリアしました。");
+    });
+
+    dropzone.addEventListener("click", () => fileInput.click());
+    fileInput.addEventListener("change", (e) => {
+      if (e.target.files.length) addFiles(e.target.files);
+      fileInput.value = "";
+    });
+    dropzone.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      dropzone.classList.add("dragover");
+    });
+    dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
+    dropzone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropzone.classList.remove("dragover");
+      if (e.dataTransfer.files.length) addFiles(e.dataTransfer.files);
+    });
+  </script>
+</body>
+</html>
