@@ -372,6 +372,18 @@
       return URL.createObjectURL(blob);
     }
 
+    // 外部 importScripts を使わず、ワーカーJSのソースコードをBlob化して同一オリジンURLを生成
+    async function createInlineWorkerURL(workerScriptUrl) {
+      appendLog(`Workerコードを取得中: ${workerScriptUrl}`);
+      const res = await fetch(workerScriptUrl);
+      if (!res.ok) {
+        throw new Error(`Worker fetch failed (${res.status}): ${workerScriptUrl}`);
+      }
+      const code = await res.text();
+      const blob = new Blob([code], { type: "application/javascript" });
+      return URL.createObjectURL(blob);
+    }
+
     async function ensureFFmpegLoaded() {
       if (isEngineLoaded) return;
 
@@ -383,10 +395,12 @@
         {
           name: "unpkg",
           coreBase: "https://unpkg.com/@ffmpeg/core@0.12.6/dist/umd",
+          workerUrl: "https://unpkg.com/@ffmpeg/ffmpeg@0.12.10/dist/umd/814.ffmpeg.js",
         },
         {
           name: "jsdelivr",
           coreBase: "https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/umd",
+          workerUrl: "https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/umd/814.ffmpeg.js",
         },
       ];
 
@@ -406,6 +420,7 @@
             updateItem(activeItemId, { progress: pct });
           });
 
+          const classWorkerURL = await createInlineWorkerURL(cfg.workerUrl);
           const coreURL = await fetchAsBlobURL(
             `${cfg.coreBase}/ffmpeg-core.js`,
             "text/javascript",
@@ -417,8 +432,8 @@
             "ffmpeg-core.wasm"
           );
 
-          appendLog("ffmpeg.load() を初期化中（完了までしばらくお待ちください）...");
-          await instance.load({ coreURL, wasmURL });
+          appendLog("ffmpeg.load() を初期化中...");
+          await instance.load({ classWorkerURL, coreURL, wasmURL });
 
           ffmpeg = instance;
           isEngineLoaded = true;
